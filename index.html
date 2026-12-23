@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Taipei European School — House Points</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #f4f6f9;
+      margin: 0;
+      padding: 24px;
+      display: flex;
+      justify-content: center;
+    }
+    .container {
+      background: #ffffff;
+      padding: 24px;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+      width: 100%;
+      max-width: 900px;
+    }
+    .chart-wrapper {
+      position: relative;
+      height: 420px;
+      width: 100%;
+    }
+    .meta {
+      text-align: center;
+      color: #6b7280;
+      font-size: 0.85rem;
+      margin-top: 12px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h2 style="text-align:center; margin-top:0;">Taipei European School — House Points</h2>
+  <div class="chart-wrapper">
+    <canvas id="houseChart"></canvas>
+  </div>
+  <div class="meta" id="lastUpdated">Loading data...</div>
+</div>
+
+<script>
+  const ctx = document.getElementById('houseChart').getContext('2d');
+  const chart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: [],
+      datasets: [{
+        label: 'Points',
+        data: [],
+        backgroundColor: ['#ef4444', '#3b82f6', '#22c55e', '#eab308', '#8b5cf6'],
+        borderRadius: 6
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: { y: { beginAtZero: true } }
+    }
+  });
+
+  async function refreshChart() {
+    try {
+      const res = await fetch(`./data.json?t=${Date.now()}`);
+      const data = await res.json();
+
+      chart.data.labels = data.houses.map(h => h.name);
+      chart.data.datasets[0].data = data.houses.map(h => h.points);
+      chart.update();
+
+      document.getElementById('lastUpdated').textContent =
+        'Last synced: ' + new Date(data.updatedAt).toLocaleString();
+    } catch (err) {
+      document.getElementById('lastUpdated').textContent =
+        'Waiting for initial data.json run...';
+    }
+  }
+
+  refreshChart();
+  setInterval(refreshChart, 60000);
+</script>
+
+</body>
+</html>
