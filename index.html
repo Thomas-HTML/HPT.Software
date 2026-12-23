@@ -22,6 +22,35 @@
       width: 100%;
       max-width: 900px;
     }
+    h2 {
+      text-align: center;
+      margin-top: 0;
+      margin-bottom: 16px;
+    }
+    .house-badges {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      background: #f9fafb;
+      border: 1px solid #e5e7eb;
+    }
+    .dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      display: inline-block;
+    }
     .chart-wrapper {
       position: relative;
       height: 420px;
@@ -38,7 +67,16 @@
 <body>
 
 <div class="container">
-  <h2 style="text-align:center; margin-top:0;">Taipei European School — House Points</h2>
+  <h2>Taipei European School — House Points</h2>
+
+  <!-- House Color Key & Latest Scores at the Top -->
+  <div class="house-badges">
+    <div class="badge"><span class="dot" style="background:#ef4444;"></span> Sirocco: <span id="score-sirocco">—</span></div>
+    <div class="badge"><span class="dot" style="background:#3b82f6;"></span> Bora: <span id="score-bora">—</span></div>
+    <div class="badge"><span class="dot" style="background:#22c55e;"></span> Marin: <span id="score-marin">—</span></div>
+    <div class="badge"><span class="dot" style="background:#eab308;"></span> Mistral: <span id="score-mistral">—</span></div>
+  </div>
+
   <div class="chart-wrapper">
     <canvas id="houseChart"></canvas>
   </div>
@@ -46,23 +84,41 @@
 </div>
 
 <script>
+  const HOUSES = [
+    { key: 'sirocco', label: 'Sirocco', color: '#ef4444' }, // Red
+    { key: 'bora',    label: 'Bora',    color: '#3b82f6' }, // Blue
+    { key: 'marin',   label: 'Marin',   color: '#22c55e' }, // Green
+    { key: 'mistral', label: 'Mistral', color: '#eab308' }  // Yellow
+  ];
+
   const ctx = document.getElementById('houseChart').getContext('2d');
   const chart = new Chart(ctx, {
-    type: 'bar',
+    type: 'line',
     data: {
       labels: [],
-      datasets: [{
-        label: 'Points',
+      datasets: HOUSES.map(h => ({
+        label: h.label,
         data: [],
-        backgroundColor: ['#ef4444', '#3b82f6', '#22c55e', '#eab308', '#8b5cf6'],
-        borderRadius: 6
-      }]
+        borderColor: h.color,
+        backgroundColor: h.color,
+        borderWidth: 3,
+        pointRadius: 4,
+        tension: 0.25,
+        fill: false
+      }))
     },
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      plugins: { legend: { display: false } },
-      scales: { y: { beginAtZero: true } }
+      plugins: {
+        legend: { display: false } // Using our custom color badges at the top
+      },
+      scales: {
+        y: {
+          beginAtZero: false,
+          title: { display: true, text: 'Points' }
+        }
+      }
     }
   });
 
@@ -71,10 +127,30 @@
       const res = await fetch(`./data.json?t=${Date.now()}`);
       const data = await res.json();
 
-      chart.data.labels = data.houses.map(h => h.name);
-      chart.data.datasets[0].data = data.houses.map(h => h.points);
-      chart.update();
+      // Update top score badges
+      HOUSES.forEach(h => {
+        const found = (data.houses || []).find(item => item.name.toLowerCase().includes(h.key));
+        const el = document.getElementById(`score-${h.key}`);
+        if (el && found) el.textContent = found.points.toLocaleString();
+      });
 
+      // Build line graph from history
+      const history = data.history && data.history.length > 0
+        ? data.history
+        : [{ time: data.updatedAt, ...Object.fromEntries((data.houses || []).map(h => [h.name.toLowerCase(), h.points])) }];
+
+      chart.data.labels = history.map(entry =>
+        new Date(entry.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      );
+
+      HOUSES.forEach((h, idx) => {
+        chart.data.datasets[idx].data = history.map(entry => {
+          const matchKey = Object.keys(entry).find(k => k.includes(h.key));
+          return matchKey ? entry[matchKey] : null;
+        });
+      });
+
+      chart.update();
       document.getElementById('lastUpdated').textContent =
         'Last synced: ' + new Date(data.updatedAt).toLocaleString();
     } catch (err) {
