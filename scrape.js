@@ -34,9 +34,33 @@ const fs = require('fs');
     return results;
   });
 
+  // Load existing history from data.json if it already exists
+  let existing = { updatedAt: '', houses: [], history: [] };
+  if (fs.existsSync('data.json')) {
+    try {
+      existing = JSON.parse(fs.readFileSync('data.json', 'utf8'));
+      if (!Array.isArray(existing.history)) existing.history = [];
+    } catch (e) {}
+  }
+
+  const now = new Date().toISOString();
+  const snapshot = { time: now };
+  houses.forEach(h => {
+    snapshot[h.name.toLowerCase()] = h.points;
+  });
+
+  if (houses.length > 0) {
+    existing.history.push(snapshot);
+    // Keep the most recent 100 data points so the chart stays clean
+    if (existing.history.length > 100) {
+      existing.history = existing.history.slice(-100);
+    }
+  }
+
   const payload = {
-    updatedAt: new Date().toISOString(),
-    houses
+    updatedAt: now,
+    houses,
+    history: existing.history
   };
 
   fs.writeFileSync('data.json', JSON.stringify(payload, null, 2));
